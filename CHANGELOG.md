@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Bedrock programs no longer send `temperature`, `top_p` or `top_k`. The new model
   refuses the values they used.
 - Answers are read by block type (`claude::response_text`), because the new model may put a
-  thinking block before the text. An answer without text is now an error.
+  thinking block before the text. An answer that holds no text, was cut off or
+  was declined is now an error.
 - Higher `max_tokens`, because thinking counts towards it.
 - Cost estimates use the prices of 1 January 2027.
 

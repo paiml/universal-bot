@@ -12,10 +12,31 @@ use crate::{Error, Result};
 ///
 /// # Errors
 ///
-/// Returns [`Error::Provider`] with the stop reason if the answer holds no
-/// text. That happens when `max_tokens` is used up while the model thinks
-/// (`max_tokens`), or when the model declines to answer (`refusal`).
+/// Each error names the stop reason.
+///
+/// - The answer is not complete: `max_tokens` is used up, also by thinking
+///   alone, the context window is full (`model_context_window_exceeded`), or
+///   the model stopped for anything else than the end of its answer.
+/// - The model declined to answer (`refusal`).
+/// - The answer holds no text: [`Error::Provider`].
+///
+/// The first two are not retryable: the same request would end the same way.
 pub fn response_text(response: &Value) -> Result<String> {
+    let reason = response["stop_reason"].as_str();
+    match reason {
+        None | Some("end_turn" | "stop_sequence") => {}
+        Some("refusal") => {
+            return Err(Error::new(
+                "the model declined to answer (stop reason: refusal)",
+            ));
+        }
+        Some(other) => {
+            return Err(Error::new(format!(
+                "the answer is not complete (stop reason: {other})"
+            )));
+        }
+    }
+
     let text: String = response["content"]
         .as_array()
         .into_iter()
@@ -24,8 +45,8 @@ pub fn response_text(response: &Value) -> Result<String> {
         .filter_map(|block| block["text"].as_str())
         .collect();
 
-    if text.is_empty() {
-        let reason = response["stop_reason"].as_str().unwrap_or("unknown");
+    if text.trim().is_empty() {
+        let reason = reason.unwrap_or("unknown");
         return Err(Error::Provider(format!(
             "the answer holds no text (stop reason: {reason})"
         )));
@@ -71,6 +92,40 @@ mod tests {
         });
         let error = response_text(&answer).unwrap_err().to_string();
         assert!(error.contains("max_tokens"), "{error}");
+    }
+
+    #[test]
+    fn test_cut_off_or_declined_answer_is_an_error() {
+        for reason in ["max_tokens", "model_context_window_exceeded", "refusal"] {
+            let answer = json!({
+                "content": [{"type": "text", "text": "The capital is"}],
+                "stop_reason": reason
+            });
+            let error = response_text(&answer).unwrap_err();
+            assert!(error.to_string().contains(reason), "{error}");
+            assert!(!error.is_retryable(), "{reason}: the same request again");
+        }
+    }
+
+    #[test]
+    fn test_finished_answer() {
+        for reason in ["end_turn", "stop_sequence"] {
+            let answer = json!({
+                "content": [{"type": "text", "text": "Tokyo"}],
+                "stop_reason": reason
+            });
+            assert_eq!(response_text(&answer).unwrap(), "Tokyo");
+        }
+    }
+
+    #[test]
+    fn test_blank_text_is_no_text() {
+        let answer = json!({
+            "content": [{"type": "text", "text": " \n"}],
+            "stop_reason": "end_turn"
+        });
+        let error = response_text(&answer).unwrap_err().to_string();
+        assert!(error.contains("no text"), "{error}");
     }
 
     #[test]

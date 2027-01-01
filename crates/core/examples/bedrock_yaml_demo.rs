@@ -299,7 +299,7 @@ mod tests {
     #[test]
     fn test_model_id_format() {
         // Verify model ID follows expected pattern - MUST be Opus 5.5 inference profile
-        assert_eq!(CLAUDE_MODEL_ID, universal_bot_core::config::DEFAULT_MODEL);
+        assert_eq!(CLAUDE_MODEL_ID, "us.anthropic.claude-opus-5-5");
     }
 
     #[test]

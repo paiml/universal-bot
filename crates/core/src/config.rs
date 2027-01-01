@@ -371,6 +371,7 @@ mod tests {
     fn test_default_config() {
         let config = BotConfig::default();
         assert_eq!(config.model, DEFAULT_MODEL);
+        assert_eq!(DEFAULT_MODEL, "us.anthropic.claude-opus-5-5");
         assert!((config.temperature - 0.1).abs() < f32::EPSILON);
         assert_eq!(config.max_tokens, 2048);
         assert!(config.validate().is_ok());
