@@ -15,7 +15,7 @@
 
 Universal Bot is a comprehensive AI-powered automation framework that combines cutting-edge technologies from production systems:
 
-- **AWS Bedrock Integration**: Enterprise-grade AI model orchestration with Claude Opus 4.1, Sonnet 4, and more
+- **AWS Bedrock Integration**: Enterprise-grade AI model orchestration with Claude Opus 5.5, Sonnet 4, and more
 - **PDMT Templating**: Deterministic, reproducible content generation with quality gates
 - **AssetGen Engine**: Automated educational and marketing content creation
 - **MCP Protocol**: Native Model Context Protocol support for AI assistants
@@ -25,7 +25,7 @@ Universal Bot is a comprehensive AI-powered automation framework that combines c
 
 ### AWS Bedrock Runtime
 - **Connection Pooling**: Enterprise-grade connection management with retry logic
-- **Model Orchestra**: Claude Opus 4.1, Sonnet 4, Llama, Titan multi-model support
+- **Model Orchestra**: Claude Opus 5.5, Sonnet 4, Llama, Titan multi-model support
 - **Token Management**: Automatic usage tracking and cost optimization
 - **Streaming**: Real-time response streaming for interactive applications
 - **Metrics**: Comprehensive observability with latency and success tracking
@@ -300,7 +300,7 @@ use universal_bot_core::{Bot, BotConfig, Message};
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let config = BotConfig::builder()
-        .model("anthropic.claude-opus-4-1")
+        .model("us.anthropic.claude-opus-5-5")
         .temperature(0.1)
         .build()?;
     

@@ -10,7 +10,7 @@
 //!
 //! # async fn example() -> anyhow::Result<()> {
 //! let config = BotConfig::builder()
-//!     .model("anthropic.claude-opus-4-1")
+//!     .model("us.anthropic.claude-opus-5-5")
 //!     .temperature(0.1)
 //!     .build()?;
 //!
@@ -35,6 +35,7 @@
 )]
 
 pub mod bot;
+pub mod claude;
 pub mod config;
 pub mod context;
 pub mod error;

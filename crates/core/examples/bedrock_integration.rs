@@ -1,7 +1,7 @@
-//! AWS Bedrock Integration Test with Claude Opus 4.1
+//! AWS Bedrock Integration Test with Claude Opus 5.5
 //!
 //! This example demonstrates real integration with AWS Bedrock
-//! using Claude Opus 4.1 model for AI-powered responses.
+//! using Claude Opus 5.5 model for AI-powered responses.
 
 use anyhow::Result;
 use aws_config::BehaviorVersion;
@@ -12,11 +12,14 @@ use aws_sdk_bedrockruntime::{
 use serde_json::json;
 use tracing::{info, Level};
 use tracing_subscriber::FmtSubscriber;
-use universal_bot_core::{Bot, BotConfig, Message};
+use universal_bot_core::{claude::response_text, Bot, BotConfig, Message};
+
+/// Claude Opus 5.5 inference profile for AWS Bedrock
+const CLAUDE_MODEL_ID: &str = "us.anthropic.claude-opus-5-5";
 
 /// Simulated Bedrock provider for the Universal Bot framework
 async fn call_bedrock_claude(prompt: &str) -> Result<String> {
-    info!("🚀 Calling AWS Bedrock with Claude Opus 4.1...");
+    info!("🚀 Calling AWS Bedrock with Claude Opus 5.5...");
 
     // Initialize AWS SDK
     let config = aws_config::defaults(BehaviorVersion::latest())
@@ -26,7 +29,7 @@ async fn call_bedrock_claude(prompt: &str) -> Result<String> {
 
     let client = BedrockClient::new(&config);
 
-    // Prepare the request for Claude Opus 4.1
+    // Prepare the request for Claude Opus 5.5
     let messages = [BedrockMessage::builder()
         .role(User)
         .content(Text(prompt.to_string()))
@@ -56,19 +59,16 @@ async fn call_bedrock_claude(prompt: &str) -> Result<String> {
                 }).collect::<Vec<_>>()
             })
         }).collect::<Vec<_>>(),
-        "max_tokens": 1024,
-        "temperature": 0.1,
-        "top_p": 0.9,
-        "top_k": 250,
+        "max_tokens": 4096,
         "stop_sequences": []
     });
 
-    info!("📤 Sending request to Claude Opus 4.1 on Bedrock...");
+    info!("📤 Sending request to Claude Opus 5.5 on Bedrock...");
 
     // Call Bedrock
     let response = client
         .invoke_model()
-        .model_id("us.anthropic.claude-opus-4-1-20250805-v1:0") // Using Claude Opus 4.1 inference profile
+        .model_id(CLAUDE_MODEL_ID)
         .content_type("application/json")
         .accept("application/json")
         .body(aws_sdk_bedrockruntime::primitives::Blob::new(
@@ -82,15 +82,10 @@ async fn call_bedrock_claude(prompt: &str) -> Result<String> {
     let response_body = response.body().as_ref();
     let response_json: serde_json::Value = serde_json::from_slice(response_body)?;
 
-    info!("✅ Received response from Claude Opus 4.1");
+    info!("✅ Received response from Claude Opus 5.5");
 
     // Extract the text from Claude's response
-    let text = response_json["content"]
-        .as_array()
-        .and_then(|arr| arr.first())
-        .and_then(|content| content["text"].as_str())
-        .unwrap_or("No response text found")
-        .to_string();
+    let text = response_text(&response_json)?;
 
     // Log token usage if available
     if let Some(usage) = response_json["usage"].as_object() {
@@ -123,12 +118,12 @@ async fn main() -> Result<()> {
     tracing::subscriber::set_global_default(subscriber)?;
 
     info!("🤖 Universal Bot - AWS Bedrock Integration Test");
-    info!("📍 Using Model: Claude Opus 4.1 (us.anthropic.claude-opus-4-1-20250805-v1:0)");
+    info!("📍 Using Model: Claude Opus 5.5 ({})", CLAUDE_MODEL_ID);
     info!("🌍 Region: us-east-1");
 
-    // Create bot configuration pointing to Claude Opus 4.1
+    // Create bot configuration pointing to Claude Opus 5.5
     let config = BotConfig::builder()
-        .model("us.anthropic.claude-opus-4-1-20250805-v1:0") // Claude Opus 4.1 inference profile
+        .model(CLAUDE_MODEL_ID)
         .temperature(0.1)
         .max_tokens(1024)
         .enable_logging(true)
@@ -139,7 +134,7 @@ async fn main() -> Result<()> {
     let bot = Bot::new(config).await?;
     info!("✅ Bot initialized with Bedrock configuration");
 
-    // Test messages to send to Claude Opus 4.1
+    // Test messages to send to Claude Opus 5.5
     let test_prompts = [
         "What is the capital of France? Give a one-sentence answer.",
         "Write a haiku about artificial intelligence.",
@@ -174,7 +169,7 @@ async fn main() -> Result<()> {
         info!("\n🔄 Making real AWS Bedrock call...");
         match call_bedrock_claude(prompt).await {
             Ok(response) => {
-                info!("🎯 Claude Opus 4.1 Response: {}", response);
+                info!("🎯 Claude Opus 5.5 Response: {}", response);
             }
             Err(e) => {
                 info!("❌ Bedrock Error: {}", e);
@@ -199,7 +194,7 @@ async fn main() -> Result<()> {
 
     info!("═══════════════════════════════════════════");
     info!("✅ AWS Bedrock Integration Test Complete!");
-    info!("🎉 Successfully demonstrated Universal Bot with Claude Opus 4.1 on AWS Bedrock");
+    info!("🎉 Successfully demonstrated Universal Bot with Claude Opus 5.5 on AWS Bedrock");
 
     Ok(())
 }

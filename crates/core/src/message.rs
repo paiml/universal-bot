@@ -464,7 +464,8 @@ impl TokenUsage {
     fn calculate_cost(input_tokens: usize, output_tokens: usize, model: &str) -> f64 {
         // Cost per 1K tokens (example rates)
         let (input_rate, output_rate) = match model {
-            "anthropic.claude-opus-4-1" => (0.015, 0.075),
+            "us.anthropic.claude-opus-5-5" => (0.0044, 0.022),
+            "global.anthropic.claude-opus-5-5" => (0.004, 0.02),
             "anthropic.claude-sonnet-4" => (0.003, 0.015),
             "anthropic.claude-haiku" => (0.00025, 0.00125),
             _ => (0.001, 0.002),
@@ -565,9 +566,10 @@ mod tests {
 
     #[test]
     fn test_token_usage() {
-        let usage = TokenUsage::new(100, 50, "anthropic.claude-opus-4-1");
+        let usage = TokenUsage::new(100, 50, "us.anthropic.claude-opus-5-5");
         assert_eq!(usage.total_tokens, 150);
-        assert!(usage.estimated_cost > 0.0);
+        // 0.1 * 0.0044 + 0.05 * 0.022
+        assert!((usage.estimated_cost - 0.00154).abs() < 1e-9);
     }
 
     #[test]

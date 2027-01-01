@@ -28,7 +28,7 @@ jobs:
         components: rustfmt, clippy
     
     - name: Cache cargo registry
-      uses: actions/cache@v3
+      uses: actions/cache@v5
       with:
         path: |
           ~/.cargo/registry
@@ -81,3 +81,19 @@ jobs:
         files: lcov.info
         fail_ci_if_error: false
         token: ${{ secrets.CODECOV_TOKEN }}
+
+  # The organisation rule for main waits for a check with this name.
+  # It passes only if every job above ended with "success": a failed,
+  # cancelled or skipped job makes it fail.
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    needs: [test, security_audit, coverage]
+    if: always()
+    steps:
+    - name: Every job succeeded
+      env:
+        NEEDS: ${{ toJSON(needs) }}
+      run: |
+        echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+        echo "$NEEDS" | jq -e 'length == 3 and all(.[]; .result == "success")'

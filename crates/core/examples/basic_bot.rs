@@ -27,7 +27,7 @@ async fn main() -> Result<()> {
 
     // Create bot configuration
     let config = BotConfig::builder()
-        .model("anthropic.claude-opus-4-1")
+        .model("us.anthropic.claude-opus-5-5")
         .temperature(0.1)
         .max_tokens(1024)
         .enable_logging(true)
@@ -102,7 +102,7 @@ mod tests {
 
         // Create a simple test configuration
         let config = BotConfig::builder()
-            .model("anthropic.claude-opus-4-1")
+            .model("us.anthropic.claude-opus-5-5")
             .temperature(0.0)
             .max_tokens(100)
             .build()

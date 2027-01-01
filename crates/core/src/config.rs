@@ -11,6 +11,13 @@ use validator::{Validate, ValidationError};
 
 use crate::error::Error;
 
+/// Claude model used when nothing else is set: the US inference profile of
+/// Claude Opus 5.5 on AWS Bedrock.
+///
+/// The programs in `examples/` and `src/bin/` name the same ID in their own
+/// `CLAUDE_MODEL_ID`. `tests/bedrock_programs.rs` fails if they differ.
+pub const DEFAULT_MODEL: &str = "us.anthropic.claude-opus-5-5";
+
 /// Main bot configuration
 #[derive(Debug, Clone, Serialize, Deserialize, Validate)]
 pub struct BotConfig {
@@ -73,8 +80,7 @@ impl BotConfig {
     ///
     /// Returns an error if required environment variables are missing.
     pub fn from_env() -> Result<Self> {
-        let model = std::env::var("DEFAULT_MODEL")
-            .unwrap_or_else(|_| "anthropic.claude-opus-4-1".to_string());
+        let model = std::env::var("DEFAULT_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string());
 
         let temperature = std::env::var("TEMPERATURE")
             .unwrap_or_else(|_| "0.1".to_string())
@@ -98,7 +104,7 @@ impl BotConfig {
 impl Default for BotConfig {
     fn default() -> Self {
         Self {
-            model: "anthropic.claude-opus-4-1".to_string(),
+            model: DEFAULT_MODEL.to_string(),
             temperature: 0.1,
             max_tokens: 2048,
             timeout: Duration::from_secs(30),
@@ -339,8 +345,8 @@ impl BotConfigBuilder {
 /// Validate model name
 fn validate_model(model: &str) -> Result<(), ValidationError> {
     const ALLOWED_MODELS: &[&str] = &[
-        "anthropic.claude-opus-4-1",
-        "us.anthropic.claude-opus-4-1-20250805-v1:0", // Opus 4.1 inference profile
+        DEFAULT_MODEL,
+        "global.anthropic.claude-opus-5-5",
         "anthropic.claude-sonnet-4",
         "anthropic.claude-haiku",
         "meta.llama3-70b-instruct",
@@ -364,7 +370,8 @@ mod tests {
     #[test]
     fn test_default_config() {
         let config = BotConfig::default();
-        assert_eq!(config.model, "anthropic.claude-opus-4-1");
+        assert_eq!(config.model, DEFAULT_MODEL);
+        assert_eq!(DEFAULT_MODEL, "us.anthropic.claude-opus-5-5");
         assert!((config.temperature - 0.1).abs() < f32::EPSILON);
         assert_eq!(config.max_tokens, 2048);
         assert!(config.validate().is_ok());
@@ -394,6 +401,26 @@ mod tests {
     }
 
     #[test]
+    fn test_current_and_ended_opus() {
+        for model in [
+            "us.anthropic.claude-opus-5-5",
+            "global.anthropic.claude-opus-5-5",
+        ] {
+            assert!(BotConfig::builder().model(model).build().is_ok(), "{model}");
+        }
+        // AWS ends Claude Opus 4.1 on 8 January 2027
+        for model in [
+            "anthropic.claude-opus-4-1",
+            "us.anthropic.claude-opus-4-1-20250805-v1:0",
+        ] {
+            assert!(
+                BotConfig::builder().model(model).build().is_err(),
+                "{model}"
+            );
+        }
+    }
+
+    #[test]
     fn test_invalid_temperature() {
         let config = BotConfig {
             temperature: 1.5,
@@ -410,7 +437,7 @@ mod tests {
 
     #[test]
     fn test_from_env() {
-        std::env::set_var("DEFAULT_MODEL", "anthropic.claude-opus-4-1");
+        std::env::set_var("DEFAULT_MODEL", DEFAULT_MODEL);
         std::env::set_var("TEMPERATURE", "0.7");
         std::env::set_var("MAX_TOKENS", "4096");
 

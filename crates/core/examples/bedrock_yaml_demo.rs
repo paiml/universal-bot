@@ -1,7 +1,7 @@
-//! AWS Bedrock Integration with Claude Opus 4.1 and YAML Templates
+//! AWS Bedrock Integration with Claude Opus 5.5 and YAML Templates
 //!
 //! This example demonstrates the Universal Bot framework working with:
-//! - AWS Bedrock using Claude Opus 4.1 model
+//! - AWS Bedrock using Claude Opus 5.5 model
 //! - YAML template generation following PDMT patterns
 
 use anyhow::Result;
@@ -11,10 +11,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tracing::{debug, info, warn, Level};
 use tracing_subscriber::FmtSubscriber;
-use universal_bot_core::{Bot, BotConfig};
+use universal_bot_core::{claude::response_text, Bot, BotConfig};
 
-// Default Claude Opus 4.1 model ID - MUST use inference profile for on-demand
-const DEFAULT_BEDROCK_MODEL_ID: &str = "us.anthropic.claude-opus-4-1-20250805-v1:0";
+// Default Claude Opus 5.5 model ID - MUST use inference profile for on-demand
+const CLAUDE_MODEL_ID: &str = "us.anthropic.claude-opus-5-5";
 
 #[derive(Debug, Serialize, Deserialize)]
 struct TodoItem {
@@ -43,10 +43,10 @@ struct TodoMetadata {
     model_used: String,
 }
 
-/// Generate content using Claude Opus 4.1 on AWS Bedrock
+/// Generate content using Claude Opus 5.5 on AWS Bedrock
 async fn generate_with_bedrock(prompt: &str) -> Result<String> {
-    info!("🚀 Calling AWS Bedrock with Claude Opus 4.1");
-    info!("📍 Model ID: {}", DEFAULT_BEDROCK_MODEL_ID);
+    info!("🚀 Calling AWS Bedrock with Claude Opus 5.5");
+    info!("📍 Model ID: {}", CLAUDE_MODEL_ID);
 
     // Initialize AWS SDK
     let config = aws_config::defaults(BehaviorVersion::latest())
@@ -56,11 +56,10 @@ async fn generate_with_bedrock(prompt: &str) -> Result<String> {
 
     let client = BedrockClient::new(&config);
 
-    // Format request for Claude Messages API (required for Claude 3+ and Opus 4.1)
+    // Format request for Claude Messages API (required for Claude 3 and later)
     let request = json!({
         "anthropic_version": "bedrock-2023-05-31",
-        "max_tokens": 2048,
-        "temperature": 0.1,  // Low temperature for deterministic output (PDMT style)
+        "max_tokens": 8192,
         "messages": [
             {
                 "role": "user",
@@ -75,7 +74,7 @@ async fn generate_with_bedrock(prompt: &str) -> Result<String> {
     let response = client
         .invoke_model()
         .body(Blob::new(request.to_string()))
-        .model_id(DEFAULT_BEDROCK_MODEL_ID)
+        .model_id(CLAUDE_MODEL_ID)
         .content_type("application/json")
         .accept("application/json")
         .send()
@@ -91,11 +90,7 @@ async fn generate_with_bedrock(prompt: &str) -> Result<String> {
     let response_json: serde_json::Value = serde_json::from_str(&response_body)?;
 
     // Extract content from Claude's response
-    let content = response_json["content"]
-        .as_array()
-        .and_then(|arr| arr.first())
-        .and_then(|c| c["text"].as_str())
-        .ok_or_else(|| anyhow::anyhow!("No content in response"))?;
+    let content = response_text(&response_json)?;
 
     // Log token usage if available
     if let Some(usage) = response_json["usage"].as_object() {
@@ -116,10 +111,10 @@ async fn generate_with_bedrock(prompt: &str) -> Result<String> {
         );
     }
 
-    Ok(content.to_string())
+    Ok(content)
 }
 
-/// Generate a YAML todo list template using Claude Opus 4.1
+/// Generate a YAML todo list template using Claude Opus 5.5
 async fn generate_todo_yaml(project_description: &str) -> Result<TodoTemplate> {
     let prompt = format!(
         r#"Generate a structured todo list in YAML format for the following project:
@@ -152,7 +147,7 @@ metadata:
   template_version: "1.0.0"
   granularity: "high"
   project_name: "PROJECT_NAME"
-  model_used: "Claude Opus 4.1"
+  model_used: "Claude Opus 5.5"
 
 Do not include any explanations or markdown formatting. Output only the YAML."#,
         project_description
@@ -183,21 +178,21 @@ async fn main() -> Result<()> {
     tracing::subscriber::set_global_default(subscriber)?;
 
     info!("═══════════════════════════════════════════════════════");
-    info!("🤖 Universal Bot - AWS Bedrock Claude Opus 4.1 Demo");
+    info!("🤖 Universal Bot - AWS Bedrock Claude Opus 5.5 Demo");
     info!("📝 YAML Template Generation (PDMT Style)");
     info!("═══════════════════════════════════════════════════════");
 
-    // Initialize Universal Bot with Claude Opus 4.1 configuration
+    // Initialize Universal Bot with Claude Opus 5.5 configuration
     let config = BotConfig::builder()
-        .model("us.anthropic.claude-opus-4-1-20250805-v1:0") // ONLY Opus 4.1
-        .temperature(0.1) // Low temperature for deterministic output
+        .model(CLAUDE_MODEL_ID)
+        .temperature(0.1)
         .max_tokens(2048)
         .enable_logging(true)
         .enable_cost_tracking(true)
         .build()?;
 
     let bot = Bot::new(config).await?;
-    info!("✅ Bot initialized with Claude Opus 4.1 configuration");
+    info!("✅ Bot initialized with Claude Opus 5.5 configuration");
 
     // Test projects for todo generation
     let test_projects = [
@@ -242,7 +237,7 @@ async fn main() -> Result<()> {
             }
             Err(e) => {
                 warn!("❌ Failed to generate template: {}", e);
-                info!("💡 Note: Ensure AWS credentials are configured and you have access to Claude Opus 4.1");
+                info!("💡 Note: Ensure AWS credentials are configured and you have access to Claude Opus 5.5");
             }
         }
 
@@ -289,7 +284,7 @@ async fn main() -> Result<()> {
     info!("═══════════════════════════════════════════════════════");
     info!("✅ Demo Complete!");
     info!("🎯 Successfully demonstrated:");
-    info!("  • AWS Bedrock integration with Claude Opus 4.1");
+    info!("  • AWS Bedrock integration with Claude Opus 5.5");
     info!("  • YAML template generation (PDMT style)");
     info!("  • Universal Bot framework with real AI responses");
     info!("═══════════════════════════════════════════════════════");
@@ -303,9 +298,8 @@ mod tests {
 
     #[test]
     fn test_model_id_format() {
-        // Verify model ID follows expected pattern - MUST be Opus 4.1 inference profile
-        assert!(DEFAULT_BEDROCK_MODEL_ID.starts_with("us.anthropic.claude-opus-4"));
-        assert!(DEFAULT_BEDROCK_MODEL_ID.ends_with("-v1:0"));
+        // Verify model ID follows expected pattern - MUST be Opus 5.5 inference profile
+        assert_eq!(CLAUDE_MODEL_ID, "us.anthropic.claude-opus-5-5");
     }
 
     #[test]

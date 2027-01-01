@@ -648,7 +648,7 @@ pub struct GenerateRequest {
 
 fn validate_model(model: &str) -> Result<(), ValidationError> {
     const ALLOWED_MODELS: &[&str] = &[
-        "anthropic.claude-opus-4-1",
+        "anthropic.claude-opus-5-5",
         "anthropic.claude-sonnet-4",
     ];
     
