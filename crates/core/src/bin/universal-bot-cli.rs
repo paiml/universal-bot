@@ -55,57 +55,33 @@ async fn main() -> Result<()> {
         io::stdout().flush()?;
 
         let mut input = String::new();
-        match io::stdin().read_line(&mut input) {
-            Ok(_) => {
-                let input = input.trim();
-
-                // Check for exit commands
-                if input.is_empty() {
-                    continue;
-                }
-
-                if matches!(input.to_lowercase().as_str(), "quit" | "exit" | "q") {
-                    println!("\n👋 Goodbye! Thanks for using Universal Bot!");
-                    break;
-                }
-
-                // Handle help command
-                if matches!(input.to_lowercase().as_str(), "help" | "/help" | "?") {
-                    show_help();
-                    continue;
-                }
-
-                query_count += 1;
-                print!("⏳ Processing... ");
-                io::stdout().flush()?;
-
-                // Make request to Bedrock
-                match query_bedrock(&bedrock_client, input).await {
-                    Ok((response, usage)) => {
-                        println!("✅\n");
-                        println!("🤖 Claude: {}\n", response);
-                        
-                        if let Some((input_tokens, output_tokens)) = usage {
-                            let total = input_tokens + output_tokens;
-                            let cost = estimate_cost(input_tokens, output_tokens);
-                            println!("📊 Tokens: {} in, {} out, {} total | Cost: ~${:.4}", 
-                                   input_tokens, output_tokens, total, cost);
-                        }
-                        println!("─────────────────────────────────────────────\n");
-                    }
-                    Err(e) => {
-                        println!("❌");
-                        eprintln!("Error: {}\n", e);
-                        println!("💡 Make sure you have AWS credentials configured and Bedrock access.");
-                        println!("   Run: aws configure\n");
-                    }
-                }
-            }
-            Err(e) => {
-                eprintln!("❌ Error reading input: {}", e);
-                break;
-            }
+        if let Err(e) = io::stdin().read_line(&mut input) {
+            eprintln!("❌ Error reading input: {}", e);
+            break;
         }
+        let input = input.trim();
+
+        // Check for exit commands
+        if input.is_empty() {
+            continue;
+        }
+
+        if matches!(input.to_lowercase().as_str(), "quit" | "exit" | "q") {
+            println!("\n👋 Goodbye! Thanks for using Universal Bot!");
+            break;
+        }
+
+        // Handle help command
+        if matches!(input.to_lowercase().as_str(), "help" | "/help" | "?") {
+            show_help();
+            continue;
+        }
+
+        query_count += 1;
+        print!("⏳ Processing... ");
+        io::stdout().flush()?;
+
+        answer(&bedrock_client, input).await;
     }
 
     if query_count > 0 {
@@ -116,6 +92,32 @@ async fn main() -> Result<()> {
     }
 
     Ok(())
+}
+
+/// Ask Bedrock one question and print the answer or the error
+async fn answer(client: &BedrockClient, input: &str) {
+    match query_bedrock(client, input).await {
+        Ok((response, usage)) => {
+            println!("✅\n");
+            println!("🤖 Claude: {}\n", response);
+
+            if let Some((input_tokens, output_tokens)) = usage {
+                let total = input_tokens + output_tokens;
+                let cost = estimate_cost(input_tokens, output_tokens);
+                println!(
+                    "📊 Tokens: {} in, {} out, {} total | Cost: ~${:.4}",
+                    input_tokens, output_tokens, total, cost
+                );
+            }
+            println!("─────────────────────────────────────────────\n");
+        }
+        Err(e) => {
+            println!("❌");
+            eprintln!("Error: {}\n", e);
+            println!("💡 Make sure you have AWS credentials configured and Bedrock access.");
+            println!("   Run: aws configure\n");
+        }
+    }
 }
 
 /// Show help information
@@ -137,9 +139,9 @@ fn show_help() {
 /// Estimate cost based on token usage (Claude Opus 4.1 pricing)
 fn estimate_cost(input_tokens: u64, output_tokens: u64) -> f64 {
     // Claude Opus 4.1 pricing (approximate)
-    let input_rate = 0.000015;  // $15 per 1M input tokens
+    let input_rate = 0.000015; // $15 per 1M input tokens
     let output_rate = 0.000075; // $75 per 1M output tokens
-    
+
     (input_tokens as f64 * input_rate) + (output_tokens as f64 * output_rate)
 }
 

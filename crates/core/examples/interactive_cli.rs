@@ -78,22 +78,7 @@ async fn main() -> Result<()> {
                 query_count += 1;
                 println!("⏳ Processing query {}...", query_count);
 
-                // Make request to Bedrock
-                match query_bedrock(&bedrock_client, input).await {
-                    Ok((response, usage)) => {
-                        println!("🤖 Claude: {}\n", response);
-                        
-                        if let Some((input_tokens, output_tokens)) = usage {
-                            println!("📊 Tokens - Input: {}, Output: {}, Total: {}", 
-                                   input_tokens, output_tokens, input_tokens + output_tokens);
-                        }
-                        println!("─────────────────────────────────────────────\n");
-                    }
-                    Err(e) => {
-                        eprintln!("❌ Error: {}\n", e);
-                        println!("💡 Make sure you have AWS credentials configured and Bedrock access.\n");
-                    }
-                }
+                answer(&bedrock_client, input).await;
             }
             Err(e) => {
                 eprintln!("❌ Error reading input: {}", e);
@@ -108,6 +93,29 @@ async fn main() -> Result<()> {
     println!("   Thank you for using Universal Bot! 🚀");
 
     Ok(())
+}
+
+/// Ask Bedrock one question and print the answer or the error
+async fn answer(client: &BedrockClient, input: &str) {
+    match query_bedrock(client, input).await {
+        Ok((response, usage)) => {
+            println!("🤖 Claude: {}\n", response);
+
+            if let Some((input_tokens, output_tokens)) = usage {
+                println!(
+                    "📊 Tokens - Input: {}, Output: {}, Total: {}",
+                    input_tokens,
+                    output_tokens,
+                    input_tokens + output_tokens
+                );
+            }
+            println!("─────────────────────────────────────────────\n");
+        }
+        Err(e) => {
+            eprintln!("❌ Error: {}\n", e);
+            println!("💡 Make sure you have AWS credentials configured and Bedrock access.\n");
+        }
+    }
 }
 
 /// Query AWS Bedrock with Claude Opus 4.1
