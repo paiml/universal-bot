@@ -1,4 +1,4 @@
-//! Step-by-step demonstration of Universal Bot with Claude Opus 4.1
+//! Step-by-step demonstration of Universal Bot with Claude Opus 5.5
 
 use anyhow::Result;
 use aws_config::BehaviorVersion;
@@ -6,9 +6,9 @@ use aws_sdk_bedrockruntime::{primitives::Blob, Client as BedrockClient};
 use serde_json::json;
 use tracing::{info, Level};
 use tracing_subscriber::FmtSubscriber;
-use universal_bot_core::{Bot, BotConfig, Message};
+use universal_bot_core::{claude::response_text, Bot, BotConfig, Message};
 
-const CLAUDE_OPUS_4_1: &str = "us.anthropic.claude-opus-4-1-20250805-v1:0";
+const CLAUDE_MODEL_ID: &str = "us.anthropic.claude-opus-5-5";
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -19,15 +19,15 @@ async fn main() -> Result<()> {
     tracing::subscriber::set_global_default(subscriber)?;
 
     info!("════════════════════════════════════════════════════════");
-    info!("🚀 STEP-BY-STEP DEMO: Universal Bot + Claude Opus 4.1");
+    info!("🚀 STEP-BY-STEP DEMO: Universal Bot + Claude Opus 5.5");
     info!("════════════════════════════════════════════════════════");
 
-    // STEP 1: Initialize the Bot with Claude Opus 4.1
-    info!("\n📍 STEP 1: Initialize Bot with Claude Opus 4.1");
+    // STEP 1: Initialize the Bot with Claude Opus 5.5
+    info!("\n📍 STEP 1: Initialize Bot with Claude Opus 5.5");
     info!("─────────────────────────────────────────────");
 
     let config = BotConfig::builder()
-        .model(CLAUDE_OPUS_4_1) // ONLY Claude Opus 4.1
+        .model(CLAUDE_MODEL_ID) // ONLY Claude Opus 5.5
         .temperature(0.1)
         .max_tokens(500)
         .enable_logging(true)
@@ -35,8 +35,8 @@ async fn main() -> Result<()> {
         .build()?;
 
     info!("✅ Configuration created:");
-    info!("   Model: {}", CLAUDE_OPUS_4_1);
-    info!("   Temperature: 0.1 (deterministic)");
+    info!("   Model: {}", CLAUDE_MODEL_ID);
+    info!("   Temperature: 0.1 (framework setting, not sent to Bedrock)");
     info!("   Max tokens: 500");
 
     let bot = Bot::new(config).await?;
@@ -62,7 +62,7 @@ async fn main() -> Result<()> {
     }
 
     // STEP 3: Make a REAL call to AWS Bedrock
-    info!("\n📍 STEP 3: Real AWS Bedrock Call to Claude Opus 4.1");
+    info!("\n📍 STEP 3: Real AWS Bedrock Call to Claude Opus 5.5");
     info!("─────────────────────────────────────────────────────");
 
     info!("🔧 Initializing AWS SDK...");
@@ -80,8 +80,7 @@ async fn main() -> Result<()> {
     // Format request for Claude Messages API
     let request_body = json!({
         "anthropic_version": "bedrock-2023-05-31",
-        "max_tokens": 100,
-        "temperature": 0.1,
+        "max_tokens": 2048,
         "messages": [{
             "role": "user",
             "content": prompt
@@ -90,12 +89,12 @@ async fn main() -> Result<()> {
 
     info!("📤 Sending request to Bedrock...");
     info!("   Endpoint: AWS Bedrock");
-    info!("   Model: {}", CLAUDE_OPUS_4_1);
+    info!("   Model: {}", CLAUDE_MODEL_ID);
 
     let start = std::time::Instant::now();
     let response = bedrock_client
         .invoke_model()
-        .model_id(CLAUDE_OPUS_4_1)
+        .model_id(CLAUDE_MODEL_ID)
         .content_type("application/json")
         .accept("application/json")
         .body(Blob::new(request_body.to_string()))
@@ -109,11 +108,9 @@ async fn main() -> Result<()> {
     let response_bytes = response.body.into_inner();
     let response_json: serde_json::Value = serde_json::from_slice(&response_bytes)?;
 
-    let haiku = response_json["content"][0]["text"]
-        .as_str()
-        .unwrap_or("No response");
+    let haiku = response_text(&response_json)?;
 
-    info!("✅ Claude Opus 4.1 Response:");
+    info!("✅ Claude Opus 5.5 Response:");
     info!("   {}", haiku);
 
     if let Some(usage) = response_json["usage"].as_object() {
@@ -150,8 +147,7 @@ todos:
 
     let yaml_request = json!({
         "anthropic_version": "bedrock-2023-05-31",
-        "max_tokens": 300,
-        "temperature": 0.1,  // Low temp for deterministic output
+        "max_tokens": 2048,
         "messages": [{
             "role": "user",
             "content": yaml_prompt
@@ -160,7 +156,7 @@ todos:
 
     let yaml_response = bedrock_client
         .invoke_model()
-        .model_id(CLAUDE_OPUS_4_1)
+        .model_id(CLAUDE_MODEL_ID)
         .content_type("application/json")
         .accept("application/json")
         .body(Blob::new(yaml_request.to_string()))
@@ -170,9 +166,7 @@ todos:
     let yaml_bytes = yaml_response.body.into_inner();
     let yaml_json: serde_json::Value = serde_json::from_slice(&yaml_bytes)?;
 
-    let yaml_content = yaml_json["content"][0]["text"]
-        .as_str()
-        .unwrap_or("No YAML generated");
+    let yaml_content = response_text(&yaml_json)?;
 
     info!("✅ Generated YAML Template:");
     for line in yaml_content.lines() {
@@ -180,7 +174,7 @@ todos:
     }
 
     // Save YAML to file
-    std::fs::write("demo_output.yaml", yaml_content)?;
+    std::fs::write("demo_output.yaml", &yaml_content)?;
     info!("💾 Saved to: demo_output.yaml");
 
     // STEP 5: Show metrics
@@ -199,7 +193,7 @@ todos:
     info!("\n════════════════════════════════════════════════════════");
     info!("✅ DEMO COMPLETE!");
     info!("🎯 Successfully demonstrated:");
-    info!("   1. Bot initialization with Claude Opus 4.1");
+    info!("   1. Bot initialization with Claude Opus 5.5");
     info!("   2. Message processing through framework");
     info!("   3. Real AWS Bedrock API calls");
     info!("   4. YAML template generation (PDMT style)");
